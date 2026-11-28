@@ -429,12 +429,13 @@ function renderRotationUI() {
   }).join('');
   $('#overlapInfo').innerHTML = overlapText(sel, rules);
   const legal = $('#legal');
+  legal.style.display = freeStart && legalList !== null ? 'none' : '';
   if (legalList === null) {
     legal.className = 'badge neutral';
     legal.textContent = 'Mid-rally – overlap rule does not apply';
   } else if (freeStart) {
-    legal.className = 'badge ok';
-    legal.textContent = '✓ Free start – no overlap rule when serving';
+    legal.className = 'badge';
+    legal.textContent = '';
   } else if (legalList.length === 0) {
     legal.className = 'badge ok';
     legal.textContent = '✓ Start formation is overlap-legal';
