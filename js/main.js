@@ -13,7 +13,7 @@ const BALL_R = 0.17;
 
 const state = {
   sz: 1, scenarioId: 'sr-oh', t: 0, playing: true, speed: isMobile ? 0.6 : 0.5,
-  highlight: new Set(), random: false, seed: 1, autoPause: false, stopAt: null,
+  highlight: new Set(), random: false, freeServe: true, seed: 1, autoPause: false, stopAt: null,
   show: { opp: true, paths: true, labels: true, zones: true },
 };
 let built = null;
@@ -393,7 +393,7 @@ function rebuildPaths() {
 // ---------------------------------------------------------------- scenario loading
 function load(keepTime = false) {
   const prevT = state.t;
-  built = buildScenario(state.scenarioId, state.sz, state.seed, state.random);
+  built = buildScenario(state.scenarioId, state.sz, state.seed, state.random, { freeServe: state.freeServe });
   state.t = keepTime ? Math.min(prevT, built.tl.end) : 0;
   state.stopAt = null;
   if (!keepTime) setPlaying(true);
@@ -430,6 +430,9 @@ function renderRotationUI() {
   if (built.legal === null) {
     legal.className = 'badge neutral';
     legal.textContent = 'Mid-rally – overlap rule does not apply';
+  } else if (built.freeStart) {
+    legal.className = 'badge ok';
+    legal.textContent = '✓ Free start – no overlap rule when serving';
   } else if (built.legal.length === 0) {
     legal.className = 'badge ok';
     legal.textContent = '✓ Start formation is overlap-legal';
@@ -475,6 +478,8 @@ function buildStaticUI() {
   bindToggle('#tOpp', 'opp'); bindToggle('#tPaths', 'paths'); bindToggle('#tLabels', 'labels'); bindToggle('#tZones', 'zones');
   $('#tAuto').checked = state.autoPause;
   $('#tAuto').onchange = e => { state.autoPause = e.target.checked; };
+  $('#tFree').checked = state.freeServe;
+  $('#tFree').onchange = e => { state.freeServe = e.target.checked; load(); };
   $('#tRandom').onchange = e => { state.random = e.target.checked; $('#btnReroll').disabled = !state.random; load(); };
   $('#btnReroll').onclick = () => { state.seed++; if (!state.random) { state.random = true; $('#tRandom').checked = true; } $('#btnReroll').disabled = false; load(); };
   $('#btnReroll').disabled = true;
@@ -549,7 +554,7 @@ const selectedRole = () => (state.highlight.size === 1 ? [...state.highlight][0]
 
 function overlapRules(role) {
   const us = built.us, z = us.zoneOf[role];
-  if (!z || us.server === role || built.serveT == null) return [];
+  if (!z || us.server === role || built.serveT == null || built.freeStart) return [];
   const byZone = {};
   for (const [r, zz] of Object.entries(us.zoneOf)) byZone[zz] = r;
   const out = [];
@@ -571,6 +576,7 @@ const roleTag = r => `<span class="tag" style="--c:${ROLE_INFO[r].color}">${r}</
 function overlapText(sel, rules) {
   if (!sel) return 'Select one player to see who they must stand in front of, behind or beside when the ball is served.';
   const us = built.us;
+  if (built.freeStart) return 'Free start: the serving team may line up anywhere, so everyone begins in their specialist spot (e.g. an outside hitter standing in zone 2 starts at left-front). Turn off "Free start when serving" to see the classic rotational start.';
   if (built.serveT == null) return 'The overlap rule only applies at the moment of the serve – pick a serve-receive or serving scenario.';
   if (!us.zoneOf[sel]) return `${roleTag(sel)} is on the bench this rally.`;
   if (us.server === sel) return `${roleTag(sel)} is serving, so the overlap rule doesn't apply to them.`;
