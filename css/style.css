@@ -117,9 +117,8 @@ h3 { font-size: 11px; color: #aab6da; margin: 10px 0 6px; font-weight: 600; }
 .chip.active { background: var(--c); color: #0b1020; border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 50%, transparent); }
 .chip.active i { background: #0b1020; box-shadow: none; }
 .chip.clear { color: var(--muted); font-weight: 500; }
-.quick { display: flex; gap: 6px; margin-top: 8px; }
-.quick button, .btn { border: 1px solid var(--line); background: rgba(255,255,255,.04); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: #cbd5f5; }
-.quick button:hover, .btn:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+.btn { border: 1px solid var(--line); background: rgba(255,255,255,.04); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: #cbd5f5; }
+.btn:hover:not(:disabled) { background: rgba(255,255,255,.1); }
 .btn:disabled { opacity: .4; cursor: default; }
 
 .switch { display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; user-select: none; color: #cfd8f6; }
@@ -149,11 +148,6 @@ kbd { font-family: inherit; font-size: 10px; padding: 1px 5px; border-radius: 4p
 .tag.opp { font-weight: 600; }
 .chev { display: none; }
 
-/* ---------- camera views ---------- */
-#views { position: fixed; right: 16px; bottom: 118px; display: flex; flex-direction: column; gap: 4px; padding: 6px; z-index: 9; }
-#views button { border: 0; background: transparent; color: var(--muted); padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600; text-align: left; }
-#views button:hover { color: #fff; background: rgba(255,255,255,.06); }
-#views button.active { color: #0b1020; background: #cfe0ff; }
 
 /* ---------- transport ---------- */
 #transport { position: fixed; left: 350px; right: 16px; bottom: 16px; display: grid; grid-template-columns: auto 1fr auto;
@@ -204,7 +198,6 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
   .speed { grid-column: 1 / -1; width: auto; display: flex; align-items: center; gap: 12px; }
   .speed-head { gap: 8px; }
   .speed-presets { width: 140px; }
-  #views { bottom: 170px; }
 }
 
 /* ---------- phone ---------- */
@@ -229,8 +222,6 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
   #phase.collapsed .chev { transform: rotate(180deg); }
   #phase.collapsed #phaseTitle { margin-bottom: 0; }
 
-  #views { flex-direction: row; left: 8px; right: auto; bottom: calc(150px + var(--safe-b)); padding: 4px; border-radius: 12px; }
-  #views button { padding: 7px 10px; font-size: 12px; }
 
   #transport { left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); grid-template-columns: 1fr auto; grid-template-areas: "tl tl" "ctl spd";
     gap: 6px 10px; padding: 8px 12px 10px; border-radius: 16px; }
@@ -266,7 +257,6 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
   .scn { padding: 12px 13px; font-size: 15px; }
   .scn-list { grid-template-columns: 1fr 1fr; }
   .chip { padding: 9px 13px; font-size: 13px; }
-  .quick button { padding: 8px 12px; font-size: 13px; }
   .switch { padding: 9px 0; }
   .credits { display: none; }
   .plabel { font-size: 10px; padding: 1px 6px; }
@@ -274,7 +264,6 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 
 @media (max-width: 380px) {
   .scn-list { grid-template-columns: 1fr; }
-  #views button { padding: 6px 8px; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

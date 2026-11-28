@@ -15,7 +15,7 @@ It's a plain static site (HTML + ES modules + [three.js](https://threejs.org) fr
 - **Play speed** from 0.1× to 2×, a scrubbable timeline, phase-by-phase stepping, and auto-pause at each phase
 - Ball trail, landing-point markers, contact flashes and player movement paths
 - **Random** mode varies where serves and attacks land. Whoever is closest takes the ball, and the setting rules adapt (e.g. the libero bump-sets when the setter digs).
-- Camera views: behind the team, top, side, coach, opponent
+- Free camera: drag to orbit, scroll or pinch to zoom
 
 ## Run locally
 

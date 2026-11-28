@@ -50,23 +50,17 @@ controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 5;
 controls.maxDistance = 70;
+controls.zoomSpeed = isMobile ? 2 : 4; // default (1) needs many wheel notches for a visible change
 
-const VIEWS = {
-  behind:   { label: 'Behind', pos: [0, 12.5, 19], target: [0, 0, 1.8] },
-  top:      { label: 'Top', pos: [0, 30, 0.01], target: [0, 0, 0] },
-  side:     { label: 'Side', pos: [19, 8.5, 2.5], target: [0, 0, 1.5] },
-  coach:    { label: 'Coach', pos: [-13, 12, 15], target: [0, 0, 2] },
-  opponent: { label: 'Opponent', pos: [0, 9, -19], target: [0, 0, 2.5] },
-};
-// Phones in portrait need the camera further back to fit the court width.
-const viewPos = v => {
-  const p = new THREE.Vector3(...v.pos), t = new THREE.Vector3(...v.target);
+// Start behind the team; from there the camera is only moved by the mouse / touch.
+{
+  const pos = new THREE.Vector3(0, 12.5, 19), target = new THREE.Vector3(0, 0, 1.8);
+  // Phones in portrait need the camera further back to fit the court width.
   const aspect = innerWidth / innerHeight;
-  if (aspect < 1) p.sub(t).multiplyScalar(Math.min(1.7, 1 / aspect ** 0.6)).add(t);
-  return p;
-};
-camera.position.copy(viewPos(VIEWS.behind));
-controls.target.set(...VIEWS.behind.target);
+  if (aspect < 1) pos.sub(target).multiplyScalar(Math.min(1.7, 1 / aspect ** 0.6)).add(target);
+  camera.position.copy(pos);
+  controls.target.copy(target);
+}
 
 // ---------------------------------------------------------------- helpers
 function canvasTex(w, h, draw, srgb = true) {
@@ -475,9 +469,6 @@ function buildStaticUI() {
     + '<button class="chip clear" id="hlClear">Clear</button>';
   document.querySelectorAll('.chip[data-role]').forEach(b => b.onclick = () => toggleHighlight(b.dataset.role));
   $('#hlClear').onclick = () => { state.highlight.clear(); syncHighlightUI(); };
-  $('#hlSetter').onclick = () => { state.highlight = new Set(['S']); syncHighlightUI(); };
-  $('#hlHitters').onclick = () => { state.highlight = new Set(['OH1', 'OH2', 'OPP', 'MB1', 'MB2']); syncHighlightUI(); };
-  $('#hlBack').onclick = () => { state.highlight = new Set(['L', 'OH1', 'OH2']); syncHighlightUI(); };
 
   const bindToggle = (id, key) => {
     const el = $(id);
@@ -492,9 +483,6 @@ function buildStaticUI() {
   $('#tRandom').onchange = e => { state.random = e.target.checked; $('#btnReroll').disabled = !state.random; load(); };
   $('#btnReroll').onclick = () => { state.seed++; if (!state.random) { state.random = true; $('#tRandom').checked = true; } $('#btnReroll').disabled = false; load(); };
   $('#btnReroll').disabled = true;
-
-  $('#views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" class="${k === 'behind' ? 'active' : ''}">${v.label}</button>`).join('');
-  document.querySelectorAll('#views button').forEach(b => b.onclick = () => flyTo(b.dataset.view));
 
   $('#btnPlay').onclick = togglePlay;
   $('#btnRestart').onclick = () => { state.t = 0; state.stopAt = null; setPlaying(true); };
@@ -703,14 +691,6 @@ function updateHUD() {
 }
 
 // ---------------------------------------------------------------- camera
-let fly = null;
-function flyTo(name) {
-  const v = VIEWS[name];
-  fly = { t: 0, dur: 1.1, p0: camera.position.clone(), p1: viewPos(v), q0: controls.target.clone(), q1: new THREE.Vector3(...v.target) };
-  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
-  state.view = name;
-}
-state.view = 'behind';
 
 // Tap / click a player to highlight
 {
@@ -852,13 +832,6 @@ function frame(now) {
     if (next >= built.tl.end) { next = built.tl.end; setPlaying(false); }
     state.t = next;
   }
-  if (fly) {
-    fly.t += dt;
-    const u = Math.min(1, fly.t / fly.dur), e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
-    camera.position.lerpVectors(fly.p0, fly.p1, e);
-    controls.target.lerpVectors(fly.q0, fly.q1, e);
-    if (u >= 1) fly = null;
-  }
   updateScene(state.t, now);
   updateHUD();
   controls.update();
@@ -875,7 +848,7 @@ function resize() {
   camera.updateProjectionMatrix();
   for (const m of lineMats) m.resolution.set(w, h);
 }
-addEventListener('resize', () => { resize(); if (!fly) flyTo(state.view); });
+addEventListener('resize', resize);
 
 const ICONS = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
