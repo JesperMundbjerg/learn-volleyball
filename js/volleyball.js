@@ -12,7 +12,6 @@ export const TARGET = [1.0, 0.6];            // setter's target: right of centre
 const SERVE_SPOT = [2.6, 9.9];
 const BENCH = [-5.7, 4.5];                   // libero replacement zone / bench side
 const LIBERO_COVER = [-2.4, 6.0];            // after receiving, the libero always drifts to the left-back area
-const OPP_SZ = 1;                            // opponent plays "rotation 1" for context
 
 export const ROT_ORDER = ['S', 'OH1', 'MB1', 'OPP', 'OH2', 'MB2']; // clockwise order starting with the setter
 export const OUR_ROLES = ['S', 'OH1', 'OH2', 'MB1', 'MB2', 'OPP', 'L'];
@@ -154,7 +153,7 @@ class Team {
     this.onCourt = Object.keys(this.zoneOf);
     // H1 receive: the opposite starts in zone 4 and OH1 in zone 2, so they don't switch –
     // OH1 attacks from the right, the opposite from the left.
-    this.noSwitch = !prefix && !serving && sz === 1;
+    this.noSwitch = !serving && sz === 1;
     this.slots = {
       LF: this.noSwitch ? 'OPP' : this.OH_F, MF: this.MB_F,
       RF: this.noSwitch ? this.OH_F : this.setterFront ? 'S' : 'OPP',
@@ -200,7 +199,7 @@ class Team {
     return t;
   }
   tag(r) {
-    if (this.prefix) return `<span class="tag opp" style="--c:${OPP_COLOR}">their ${r.replace(/\d/, '')}</span>`;
+    if (this.prefix) return `<span class="tag opp" style="--c:${OPP_COLOR}">their ${r}</span>`;
     return `<span class="tag" style="--c:${ROLE_INFO[r].color}">${r}</span>`;
   }
 }
@@ -431,10 +430,10 @@ function serveTargetFor(R, rnd) {
   return rnd ? [rand(rnd, -3.8, 3.8), rand(rnd, 4.3, 8.2)] : add(R.pos('L', 0), [0.4, 0.3]);
 }
 
-function newRally(sz, weServe, free) {
+function newRally(sz, weServe, free, oppSz = 1) {
   const tl = new Timeline();
   const us = new Team(tl, { prefix: '', sz, sign: 1, serving: weServe, free });
-  const op = new Team(tl, { prefix: 'o', sz: OPP_SZ, sign: -1, serving: !weServe, free });
+  const op = new Team(tl, { prefix: 'o', sz: oppSz, sign: -1, serving: !weServe, free });
   if (weServe) { us.setupServe(); op.setupReceive(); } else { us.setupReceive(); op.setupServe(); }
   return { tl, us, op };
 }
@@ -442,15 +441,20 @@ function newRally(sz, weServe, free) {
 // serveT: time of the serve contact (overlap rule applies until then); null for mid-rally scenarios.
 function finish(tl, us, op, serveT) {
   tl.bump(tl.end + 1.2);
-  const freeStart = serveT != null && us.serving && us.free;
-  return { tl, us, op, serveT, freeStart, benched: [us.id(us.bench), op.id(op.bench)], legal: serveT == null ? null : freeStart ? [] : checkOverlap(us, 0) };
+  // Overlap status of each team's starting formation (null mid-rally, [] when legal or exempt).
+  const status = T => {
+    const free = serveT != null && T.serving && T.free;
+    return { free, legal: serveT == null ? null : free ? [] : checkOverlap(T, 0) };
+  };
+  const u = status(us), o = status(op);
+  return { tl, us, op, serveT, freeStart: u.free, legal: u.legal, freeStartOp: o.free, legalOp: o.legal, benched: [us.id(us.bench), op.id(op.bench)] };
 }
 
 const ids = (T, rs) => rs.map(r => T.id(r));
 
 // ---------- scenarios ----------
 function scnSideOut(ctx, type) {
-  const { tl, us, op } = newRally(ctx.sz, false, ctx.free);
+  const { tl, us, op } = newRally(ctx.sz, false, ctx.free, ctx.oppSz);
   const rnd = ctx.rnd, t0 = 2.4;
   const so = sideOut(us, op, t0, { type, serveTarget: serveTargetFor(us, rnd), rnd, outcome: 'kill' });
   defend(op, us, so);
@@ -472,9 +476,9 @@ function scnSideOut(ctx, type) {
 }
 
 function scnServe(ctx, oppType, variant) {
-  const { tl, us, op } = newRally(ctx.sz, true, ctx.free);
+  const { tl, us, op } = newRally(ctx.sz, true, ctx.free, ctx.oppSz);
   const rnd = ctx.rnd, t0 = 2.4;
-  const ax = op.w(ATTACKS[op.resolveType(oppType)].hit)[0]; // their hitter's x in our frame
+  const ax = op.w(ATTACKS[op.spot(op.resolveType(oppType))].hit)[0]; // their hitter's x in our frame
   const pts = defenseSlots(ax);
   let land;
   if (variant === 'deep') land = jit(rnd, ax > 0 ? [-4.1, 8.5] : [4.1, 8.5], 0.3);
@@ -519,7 +523,7 @@ function scnServe(ctx, oppType, variant) {
 }
 
 function scnBlocked(ctx) {
-  const { tl, us, op } = newRally(ctx.sz, false, ctx.free);
+  const { tl, us, op } = newRally(ctx.sz, false, ctx.free, ctx.oppSz);
   const rnd = ctx.rnd, t0 = 2.4;
   const so = sideOut(us, op, t0, { type: 'OH', serveTarget: serveTargetFor(us, rnd), outcome: 'blocked', rnd });
   defend(op, us, so, { blocked: true });
@@ -554,7 +558,7 @@ function scnBlocked(ctx) {
 function scnFree(ctx) {
   const tl = new Timeline(), rnd = ctx.rnd;
   const us = new Team(tl, { prefix: '', sz: ctx.sz, sign: 1, serving: false });
-  const op = new Team(tl, { prefix: 'o', sz: OPP_SZ, sign: -1, serving: false });
+  const op = new Team(tl, { prefix: 'o', sz: ctx.oppSz ?? 1, sign: -1, serving: false });
   us.setupBase(); op.setupBase();
   const tF = 1.8, tPass = tF + 2.1;
   const passPos = jit(rnd, [-1.0, 5.6], 0.8);
@@ -591,7 +595,7 @@ export const SCENARIOS = [
   { id: 'sp-free', group: 'Special situations', name: 'Free ball → attack', build: scnFree },
 ];
 
-export function buildScenario(id, sz, seed, random, { freeServe = true } = {}) {
+export function buildScenario(id, sz, seed, random, { freeServe = true, oppSz = 1 } = {}) {
   const sc = SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
-  return sc.build({ sz, rnd: random ? mulberry32(seed) : null, free: freeServe });
+  return sc.build({ sz, rnd: random ? mulberry32(seed) : null, free: freeServe, oppSz });
 }

@@ -52,6 +52,10 @@
 
     <section>
       <h2>Highlight <span class="hint">or tap a player</span></h2>
+      <div class="team-seg" role="group" aria-label="Team to study">
+        <button class="team-btn active" data-team="us">Our team</button>
+        <button class="team-btn" data-team="op">Opponent</button>
+      </div>
       <div id="roles" class="chips"></div>
       <div class="quick">
         <button id="hlSetter">Setter</button>
@@ -61,7 +65,7 @@
     </section>
 
     <section>
-      <h2>Rotation <span class="hint">H = setter's zone</span></h2>
+      <h2>Rotation <span class="hint" id="rotTeam">setter's zone</span></h2>
       <div id="rotations" class="seg"></div>
       <div class="zonemap">
         <div class="netbar">NET</div>

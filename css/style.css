@@ -65,6 +65,11 @@ h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 500; font-size:
 h3 { font-size: 11px; color: #aab6da; margin: 10px 0 6px; font-weight: 600; }
 
 .seg { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; background: rgba(0,0,0,.25); padding: 4px; border-radius: 12px; }
+.team-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(0,0,0,.25); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+.team-btn { border: 0; background: transparent; padding: 8px 0; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--muted); transition: all .15s; }
+.team-btn:hover { color: #fff; background: rgba(255,255,255,.06); }
+.team-btn.active { background: #cfe0ff; color: #0b1020; }
+.team-btn[data-team="op"].active { background: #fca5a5; }
 .rot { border: 0; background: transparent; padding: 8px 0; border-radius: 9px; font-weight: 700; color: var(--muted); transition: all .15s; }
 .rot:hover { color: #fff; background: rgba(255,255,255,.06); }
 .rot.active { background: linear-gradient(135deg, #facc15, #f59e0b); color: #1a1300; box-shadow: 0 4px 14px rgba(250,204,21,.35); }

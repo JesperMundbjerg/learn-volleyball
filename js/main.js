@@ -13,10 +13,14 @@ const BALL_R = 0.17;
 
 const state = {
   sz: 1, scenarioId: 'sr-oh', t: 0, playing: true, speed: isMobile ? 0.6 : 0.5,
-  highlight: new Set(), random: false, freeServe: true, seed: 1, autoPause: false, stopAt: null,
+  highlight: new Set(), random: false, freeServe: true, team: 'us', oppSz: 1, seed: 1, autoPause: false, stopAt: null,
   show: { opp: true, paths: true, labels: true, zones: true },
 };
 let built = null;
+// The team being studied: its rotation, highlight, paths and overlap rules. 'us' or 'op' (the opponent).
+const focusT = () => built[state.team];
+const focusSz = () => (state.team === 'op' ? state.oppSz : state.sz);
+const setFocusSz = v => { if (state.team === 'op') state.oppSz = v; else state.sz = v; };
 
 // ---------------------------------------------------------------- renderer
 const container = $('#scene');
@@ -288,8 +292,7 @@ function makePlayer(id, role, isOpp) {
   const div = document.createElement('div');
   div.className = 'plabel' + (isOpp ? ' opp' : '');
   div.style.setProperty('--c', color);
-  const short = isOpp ? role.replace(/\d/, '') : role;
-  div.innerHTML = `<span class="short">${short}</span><span class="full">${isOpp ? '' : ' · ' + ROLE_INFO[role].name}</span>`;
+  div.innerHTML = `<span class="short">${role}</span><span class="full"> · ${ROLE_INFO[role].name}</span>`;
   const lab = new CSS2DObject(div);
   g.add(sphere, ring, stem, pulse, lab);
   scene.add(g);
@@ -363,13 +366,14 @@ const PATH_DT = 0.04;
 function rebuildPaths() {
   clearPaths();
   const tl = built.tl;
+  const pre = state.team === 'op' ? 'o' : '';
   for (const r of OUR_ROLES) {
-    if (built.benched.includes(r)) continue;
+    if (built.benched.includes(pre + r)) continue;
     const pts = [];
     let moved = false;
-    const p0 = tl.pos(r, 0);
+    const p0 = tl.pos(pre + r, 0);
     for (let t = 0; t <= tl.end + 1e-6; t += PATH_DT) {
-      const p = tl.pos(r, t);
+      const p = tl.pos(pre + r, t);
       if (Math.hypot(p[0] - p0[0], p[1] - p0[1]) > 0.05) moved = true;
       pts.push(p[0], 0.05, p[1]);
     }
@@ -393,7 +397,7 @@ function rebuildPaths() {
 // ---------------------------------------------------------------- scenario loading
 function load(keepTime = false) {
   const prevT = state.t;
-  built = buildScenario(state.scenarioId, state.sz, state.seed, state.random, { freeServe: state.freeServe });
+  built = buildScenario(state.scenarioId, state.sz, state.seed, state.random, { freeServe: state.freeServe, oppSz: state.oppSz });
   state.t = keepTime ? Math.min(prevT, built.tl.end) : 0;
   state.stopAt = null;
   if (!keepTime) setPlaying(true);
@@ -405,14 +409,18 @@ function load(keepTime = false) {
   document.querySelectorAll('.scn').forEach(b => b.classList.toggle('active', b.dataset.id === state.scenarioId));
   $('#scenarioName').textContent = sc.name;
   $('#mScenario').textContent = sc.name;
-  $('#mRot').textContent = 'H' + state.sz;
+  $('#mRot').textContent = (state.team === 'op' ? 'Opp ' : '') + 'H' + focusSz();
   lastPhaseIdx = -1;
 }
 
 // ---------------------------------------------------------------- UI
 function renderRotationUI() {
-  document.querySelectorAll('.rot').forEach(b => b.classList.toggle('active', +b.dataset.sz === state.sz));
-  const us = built.us;
+  document.querySelectorAll('.rot').forEach(b => b.classList.toggle('active', +b.dataset.sz === focusSz()));
+  document.querySelectorAll('.team-btn').forEach(b => b.classList.toggle('active', b.dataset.team === state.team));
+  $('#rotTeam').textContent = state.team === 'op' ? "opponent's setter zone" : "setter's zone";
+  const us = focusT();
+  const freeStart = state.team === 'op' ? built.freeStartOp : built.freeStart;
+  const legalList = state.team === 'op' ? built.legalOp : built.legal;
   const byZone = {};
   for (const [r, z] of Object.entries(us.zoneOf)) byZone[z] = r;
   const sel = selectedRole();
@@ -427,18 +435,18 @@ function renderRotationUI() {
   }).join('');
   $('#overlapInfo').innerHTML = overlapText(sel, rules);
   const legal = $('#legal');
-  if (built.legal === null) {
+  if (legalList === null) {
     legal.className = 'badge neutral';
     legal.textContent = 'Mid-rally – overlap rule does not apply';
-  } else if (built.freeStart) {
+  } else if (freeStart) {
     legal.className = 'badge ok';
     legal.textContent = '✓ Free start – no overlap rule when serving';
-  } else if (built.legal.length === 0) {
+  } else if (legalList.length === 0) {
     legal.className = 'badge ok';
     legal.textContent = '✓ Start formation is overlap-legal';
   } else {
     legal.className = 'badge bad';
-    legal.textContent = '✗ ' + built.legal.join('; ');
+    legal.textContent = '✗ ' + legalList.join('; ');
   }
   $('#benchInfo').innerHTML = `Libero ${us.liberoIn ? `in for <b style="color:${ROLE_INFO[us.MB_B].color}">${us.MB_B}</b>` : `<b>off</b> (${us.MB_B} serves)`}`;
 }
@@ -448,7 +456,8 @@ function buildStaticUI() {
     const z = lineup(sz).S;
     return `<button class="rot" data-sz="${sz}" title="Setter in zone ${z} (${z >= 2 && z <= 4 ? 'front' : 'back'} row)">H${sz}</button>`;
   }).join('');
-  document.querySelectorAll('.rot').forEach(b => b.onclick = () => { state.sz = +b.dataset.sz; load(); });
+  document.querySelectorAll('.rot').forEach(b => b.onclick = () => { setFocusSz(+b.dataset.sz); load(); });
+  document.querySelectorAll('.team-btn').forEach(b => b.onclick = () => setTeam(b.dataset.team));
 
   let html = '', group = '';
   for (const s of SCENARIOS) {
@@ -518,7 +527,7 @@ function buildStaticUI() {
     if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
     else if (e.key === 'ArrowRight') nextPhase();
     else if (e.key === 'ArrowLeft') prevPhase();
-    else if (e.key >= '1' && e.key <= '6') { state.sz = +e.key; load(); }
+    else if (e.key >= '1' && e.key <= '6') { setFocusSz(+e.key); load(); }
     else if (e.key === 'r') { state.t = 0; setPlaying(true); }
     else if (e.key === 'e') toggleExplain();
     else if (e.key === 'Escape') closeSheet();
@@ -536,6 +545,11 @@ function toggleExplain() {
 function openSheet() { document.body.classList.add('sheet-open'); }
 function closeSheet() { document.body.classList.remove('sheet-open'); }
 
+function setTeam(team) {
+  if (state.team === team) return;
+  state.team = team;
+  load(true);
+}
 function toggleHighlight(r) {
   if (state.highlight.has(r)) state.highlight.delete(r); else state.highlight.add(r);
   syncHighlightUI();
@@ -553,8 +567,8 @@ const ROWS = [[4, 3, 2], [5, 6, 1]];
 const selectedRole = () => (state.highlight.size === 1 ? [...state.highlight][0] : null);
 
 function overlapRules(role) {
-  const us = built.us, z = us.zoneOf[role];
-  if (!z || us.server === role || built.serveT == null || built.freeStart) return [];
+  const us = focusT(), z = us.zoneOf[role];
+  if (!z || us.server === role || built.serveT == null || (state.team === 'op' ? built.freeStartOp : built.freeStart)) return [];
   const byZone = {};
   for (const [r, zz] of Object.entries(us.zoneOf)) byZone[zz] = r;
   const out = [];
@@ -575,8 +589,8 @@ function ruleOk(rel, a, b) {
 const roleTag = r => `<span class="tag" style="--c:${ROLE_INFO[r].color}">${r}</span>`;
 function overlapText(sel, rules) {
   if (!sel) return 'Select one player to see who they must stand in front of, behind or beside when the ball is served.';
-  const us = built.us;
-  if (built.freeStart) return 'Free start: the serving team may line up anywhere, so everyone begins in their specialist spot (e.g. an outside hitter standing in zone 2 starts at left-front). Turn off "Free start when serving" to see the classic rotational start.';
+  const us = focusT();
+  if (state.team === 'op' ? built.freeStartOp : built.freeStart) return 'Free start: the serving team may line up anywhere, so everyone begins in their specialist spot (e.g. an outside hitter standing in zone 2 starts at left-front). Turn off "Free start when serving" to see the classic rotational start.';
   if (built.serveT == null) return 'The overlap rule only applies at the moment of the serve – pick a serve-receive or serving scenario.';
   if (!us.zoneOf[sel]) return `${roleTag(sel)} is on the bench this rally.`;
   if (us.server === sel) return `${roleTag(sel)} is serving, so the overlap rule doesn't apply to them.`;
@@ -605,8 +619,9 @@ function updateRuleViz(t) {
     v.bar.visible = v.label.visible = !!rule;
     if (!rule) return;
     partners.add(rule.partner);
-    const a = built.tl.pos(sel, t), b = built.tl.pos(rule.partner, t);
-    const ok = ruleOk(rule.rel, a, b);
+    const T = focusT();
+    const a = built.tl.pos(T.id(sel), t), b = built.tl.pos(T.id(rule.partner), t);
+    const ok = ruleOk(rule.rel, T.pos(sel, t), T.pos(rule.partner, t)); // rules are judged in the team's own frame
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
     v.bar.position.set((a[0] + b[0]) / 2, 0.06, (a[1] + b[1]) / 2);
     v.bar.scale.x = Math.max(0.01, len - 0.9);
@@ -706,8 +721,12 @@ state.view = 'behind';
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(players.filter(p => !p.isOpp && p.g.visible).map(p => p.sphere));
-    if (hits.length) toggleHighlight(hits[0].object.userData.role);
+    const hits = ray.intersectObjects(players.filter(p => p.g.visible).map(p => p.sphere));
+    if (hits.length) {
+      const { role, isOpp } = hits[0].object.userData;
+      if (isOpp !== (state.team === 'op')) { state.highlight.clear(); setTeam(isOpp ? 'op' : 'us'); }
+      toggleHighlight(role);
+    }
   });
 }
 
@@ -735,7 +754,8 @@ function updateScene(t, now) {
     P.sphere.position.y = BODY_Y + y;
     P.stem.scale.y = BODY_Y + y - 0.28;
     P.lab.position.y = BODY_Y + y + 0.62;
-    const hl = !P.isOpp && state.highlight.has(P.role);
+    const inFocus = P.isOpp === (state.team === 'op');
+    const hl = inFocus && state.highlight.has(P.role);
     let op = 1;
     if (benched) op = 0.3;
     else if (hasHL && !hl) op = P.isOpp ? 0.3 : 0.25;
@@ -746,7 +766,7 @@ function updateScene(t, now) {
     P.sphere.scale.setScalar(hl ? 1.3 : 1);
     P.mats[0].emissiveIntensity = hl ? 0.9 : 0.3;
     P.div.style.opacity = op < 1 ? Math.min(1, op + 0.15) : 1;
-    const partner = !P.isOpp && partners.has(P.role);
+    const partner = inFocus && partners.has(P.role);
     if (partner) { op = Math.max(op, 0.85); P.mats[0].opacity = op; P.mats[1].opacity = 0.9 * op; P.div.style.opacity = 1; }
     P.div.classList.toggle('hl', hl);
     P.div.classList.toggle('partner', partner);
