@@ -578,7 +578,7 @@ const roleTag = r => `<span class="tag" style="--c:${ROLE_INFO[r].color}">${r}</
 function overlapText(sel, rules) {
   if (!sel) return 'Select one player to see who they must stand in front of, behind or beside when the ball is served.';
   const us = focusT();
-  if (state.team === 'op' ? built.freeStartOp : built.freeStart) return 'Free start: the serving team may line up anywhere, so everyone begins in their specialist spot (e.g. an outside hitter standing in zone 2 starts at left-front). Turn off "Free start when serving" to see the classic rotational start.';
+  if (state.team === 'op' ? built.freeStartOp : built.freeStart) return 'Free start (FIVB 2025–28, rule 7.4): the receiving team must be in rotational order at the service hit, but the serving team may stand anywhere, so everyone begins in their specialist spot (e.g. an outside hitter in zone 2 starts at left-front). Turn off "Free start when serving" to see the classic rotational start.';
   if (built.serveT == null) return 'The overlap rule only applies at the moment of the serve – pick a serve-receive or serving scenario.';
   if (!us.zoneOf[sel]) return `${roleTag(sel)} is on the bench this rally.`;
   if (us.server === sel) return `${roleTag(sel)} is serving, so the overlap rule doesn't apply to them.`;
