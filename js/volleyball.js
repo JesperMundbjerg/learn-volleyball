@@ -13,7 +13,7 @@ const SERVE_SPOT = [2.6, 9.9];
 const BENCH = [-5.7, 4.5];                   // libero replacement zone / bench side
 const LIBERO_COVER = [-2.4, 6.0];            // after receiving, the libero always drifts to the left-back area
 
-export const ROT_ORDER = ['S', 'OH1', 'MB1', 'OPP', 'OH2', 'MB2']; // clockwise order starting with the setter
+export const ROT_ORDER = ['S', 'OH1', 'MB1', 'OPP', 'OH2', 'MB2']; // players in ascending zone order from the setter (rotation itself moves them clockwise: 2→1→6→5→4→3)
 export const OUR_ROLES = ['S', 'OH1', 'OH2', 'MB1', 'MB2', 'OPP', 'L'];
 export const ROLE_INFO = {
   S:   { name: 'Setter',           color: '#facc15' },
