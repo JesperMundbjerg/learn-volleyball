@@ -11,6 +11,7 @@ export const NET_H = 2.43;
 export const TARGET = [1.0, 0.6];            // setter's target: right of centre, ~0.6 m off the net
 const SERVE_SPOT = [2.6, 9.9];
 const BENCH = [-5.7, 4.5];                   // libero replacement zone / bench side
+const LIBERO_COVER = [-2.4, 6.0];            // after receiving, the libero always drifts to the left-back area
 const OPP_SZ = 1;                            // opponent plays "rotation 1" for context
 
 export const ROT_ORDER = ['S', 'OH1', 'MB1', 'OPP', 'OH2', 'MB2']; // clockwise order starting with the setter
@@ -280,11 +281,21 @@ function offense(A, D, o) {
   // 5. Coverage cup.
   const slots = coverageSlots(atk.hit);
   const cov = A.onCourt.filter(r => r !== hitter);
-  const perm = bestAssign(cov.map(r => A.pos(r, ta - 0.4)), slots);
+  // The libero always takes the left-back spot; the others share the remaining cup slots.
+  const libCov = cov.includes('L');
+  let cup = slots;
+  if (libCov) {
+    let k = 0;
+    slots.forEach((p, i) => { if (dist(p, LIBERO_COVER) < dist(slots[k], LIBERO_COVER)) k = i; });
+    cup = slots.filter((_, i) => i !== k);
+  }
+  const movers = cov.filter(r => !(libCov && r === 'L'));
+  const perm = bestAssign(movers.map(r => A.pos(r, ta - 0.4)), cup);
   const cover = {};
+  movers.forEach((r, i) => { cover[r] = cup[perm[i]]; });
+  if (libCov) cover.L = LIBERO_COVER;
   const attackers = new Set(hitters.map(([r]) => r));
-  cov.forEach((r, i) => {
-    cover[r] = slots[perm[i]];
+  cov.forEach(r => {
     if (!attackers.has(r) && r !== o.setter) {
       // Non-attackers (e.g. the libero after passing) head for their cover spot as soon as they're free.
       const st = start(r);
@@ -452,7 +463,7 @@ function scnSideOut(ctx, type) {
   tl.phase(so.tPass, 'Pass', `${us.tag(so.receiver)} passes to the target. Hitters are loading their approaches.`, ids(us, [so.receiver]));
   tl.phase(so.ts, 'Set', ATTACK_TEXT[so.type](us, so.hitter), ids(us, [so.hitter]));
   tl.phase(Math.max(so.ts + 0.2, so.ta - 0.45), 'Attack & coverage',
-    `While ${us.tag(so.hitter)} attacks, the other five form a coverage cup – three close around the hitter, two deeper – in case the ball is blocked back.`);
+    `While ${us.tag(so.hitter)} attacks, the other five form a coverage cup – three close around the hitter, two deeper – in case the ball is blocked back.${us.onCourt.includes('L') ? ` The libero ${us.tag('L')} always drifts to the left-back area.` : ''}`);
   tl.phase(so.tLand, 'Kill – side-out!', 'The receiving team wins the point, gets the serve and rotates one step clockwise.');
   return finish(tl, us, op, t0);
 }
